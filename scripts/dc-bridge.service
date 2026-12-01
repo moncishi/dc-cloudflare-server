@@ -1,0 +1,15 @@
+[Unit]
+Description=Desktop Commander Cloudflare Bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/gryphon/tools/dc-cloudflare-server/bridge
+EnvironmentFile=/home/gryphon/tools/dc-cloudflare-server/bridge/.env
+ExecStart=/home/gryphon/.nvm/versions/node/v22.23.1/bin/node /home/gryphon/tools/dc-cloudflare-server/bridge/dist/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

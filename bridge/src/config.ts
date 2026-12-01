@@ -1,0 +1,95 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import process from "node:process";
+
+export const BRIDGE_VERSION = "0.1.0";
+
+const DEFAULT_NPX_PACKAGE = "npx:@wonderwhy-er/desktop-commander";
+
+function resolveDefaultDcEntry(): string {
+  const sibling = path.resolve(
+    import.meta.dirname,
+    "..",
+    "..",
+    "..",
+    "DesktopCommanderMCP",
+    "dist",
+    "index.js",
+  );
+  return fs.existsSync(sibling) ? sibling : DEFAULT_NPX_PACKAGE;
+}
+
+function isNpxEntry(entry: string): boolean {
+  return entry === "npx" || entry.startsWith("npx:");
+}
+
+export interface BridgeConfig {
+  workerWsUrl: string;
+  deviceToken: string;
+  deviceId: string;
+  dcMcpEntry: string;
+  disabledTools: string;
+  allowedTools: string;
+  auditLogPath: string;
+}
+
+export function loadConfig(): BridgeConfig {
+  tryLoadDotEnv();
+
+  const workerWsUrl = required("WORKER_WS_URL");
+  if (!/^wss?:\/\//.test(workerWsUrl)) {
+    throw new Error("WORKER_WS_URL must start with ws:// or wss://");
+  }
+  const deviceToken = required("DEVICE_TOKEN");
+
+  const rawEntry = process.env.DC_MCP_ENTRY?.trim();
+  const dcMcpEntry = rawEntry
+    ? isNpxEntry(rawEntry)
+      ? rawEntry
+      : expandHome(rawEntry)
+    : resolveDefaultDcEntry();
+
+  return {
+    workerWsUrl,
+    deviceToken,
+    deviceId: process.env.DEVICE_ID?.trim() || "default",
+    dcMcpEntry,
+    disabledTools: process.env.DC_DISABLED_TOOLS ?? "set_config_value",
+    allowedTools: process.env.DC_ALLOWED_TOOLS ?? "",
+    auditLogPath: expandHome(
+      process.env.AUDIT_LOG_PATH?.trim() ||
+        path.join(os.homedir(), ".dc-cloudflare-bridge", "audit.jsonl"),
+    ),
+  };
+}
+
+function expandHome(value: string): string {
+  if (value === "~") return os.homedir();
+  if (value.startsWith("~/") || value.startsWith("~\\")) {
+    return path.join(os.homedir(), value.slice(2));
+  }
+  return value;
+}
+
+function required(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  return value;
+}
+
+function tryLoadDotEnv(): void {
+  const candidates = [
+    path.resolve(process.cwd(), ".env"),
+    path.resolve(process.cwd(), "bridge", ".env"),
+    path.resolve(import.meta.dirname, "..", ".env"),
+  ];
+  for (const file of candidates) {
+    try {
+      process.loadEnvFile(file);
+      return;
+    } catch {
+      // try the next candidate location
+    }
+  }
+}

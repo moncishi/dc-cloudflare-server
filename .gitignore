@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+bridge/.env
+bridge/dist/
+.omc/
+*.log
+*.tsbuildinfo
