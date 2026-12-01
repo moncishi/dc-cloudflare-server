@@ -19,6 +19,7 @@ export interface Env {
 
   // Secrets
   DEVICE_TOKEN: string;
+  DEVICE_TOKENS_JSON?: string;
   ADMIN_PASSWORD_HASH: string;
   TOTP_SECRET?: string;
   STATIC_CLIENTS_JSON?: string;

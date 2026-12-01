@@ -104,14 +104,35 @@ const oauthProvider = new OAuthProvider({
   allowImplicitFlow: false,
 });
 
+function resolveExpectedDeviceToken(env: Env, deviceId: string): string | null {
+  const rawMap = env.DEVICE_TOKENS_JSON?.trim();
+  if (rawMap) {
+    try {
+      const parsed: unknown = JSON.parse(rawMap);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const candidate = (parsed as Record<string, unknown>)[deviceId];
+        if (typeof candidate === "string" && candidate.trim()) {
+          return candidate.trim();
+        }
+      }
+    } catch {
+      console.error("Invalid DEVICE_TOKENS_JSON");
+    }
+  }
+  return env.DEVICE_TOKEN?.trim() || null;
+}
+
 async function handleDeviceConnect(request: Request, env: Env): Promise<Response> {
-  if (!env.DEVICE_TOKEN) {
+  const url = new URL(request.url);
+  const deviceId = url.searchParams.get("deviceId") || "default";
+  const expectedToken = resolveExpectedDeviceToken(env, deviceId);
+  if (!expectedToken) {
     return new Response("DEVICE_TOKEN not configured", { status: 500 });
   }
 
   const auth = request.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!token || !constantTimeEqualString(token, env.DEVICE_TOKEN)) {
+  if (!token || !constantTimeEqualString(token, expectedToken)) {
     return new Response("Unauthorized device", { status: 401 });
   }
 
@@ -119,8 +140,6 @@ async function handleDeviceConnect(request: Request, env: Env): Promise<Response
     return new Response("Expected WebSocket upgrade", { status: 426 });
   }
 
-  const url = new URL(request.url);
-  const deviceId = url.searchParams.get("deviceId") || "default";
   const stub = env.DEVICE_RELAY.get(env.DEVICE_RELAY.idFromName(deviceId));
 
   return stub.fetch(
