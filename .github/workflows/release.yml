@@ -1,0 +1,93 @@
+name: Release Multi-Platform Bridge Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.artifact }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: dc-bridge-linux-x64
+          - os: windows-latest
+            artifact: dc-bridge-win-x64.exe
+          - os: macos-latest
+            artifact: dc-bridge-macos-arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install bridge dependencies
+        run: npm ci --prefix bridge
+
+      - name: Typecheck bridge
+        run: npm run typecheck --prefix bridge
+
+      - name: Build single-file SEA binary
+        run: node scripts/build-sea.mjs --out dist-sea/${{ matrix.artifact }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist-sea/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Set executable permissions and compute SHA256SUMS
+        working-directory: release-assets
+        run: |
+          chmod +x dc-bridge-linux-x64 dc-bridge-macos-arm64
+          sha256sum dc-bridge-* > SHA256SUMS.txt
+          ls -lh
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
+          body: |
+            ## Prebuilt `dc-cloudflare-bridge` Binaries
+
+            Single-file Node 22 SEA executables for **Windows x64**, **Linux x64**, and **macOS arm64**.
+
+            ### Quick Start (Binary)
+            1. Download the binary for your OS from the assets below (verify against `SHA256SUMS.txt`).
+            2. Place a `.env` file in the same directory as the binary:
+               ```dotenv
+               WORKER_WS_URL=wss://<your-domain>/device/connect
+               DEVICE_TOKEN=<your-device-token>
+               DEVICE_ID=default
+               DC_MCP_ENTRY=npx:@wonderwhy-er/desktop-commander
+               DC_DISABLED_TOOLS=set_config_value
+               AUDIT_LOG_PATH=~/.dc-cloudflare-bridge/audit.jsonl
+               ```
+            3. Run `./dc-bridge-linux-x64` (or `.\dc-bridge-win-x64.exe` on Windows, `./dc-bridge-macos-arm64` on macOS).
+
+            > **Note**: When using `DC_MCP_ENTRY=npx:@wonderwhy-er/desktop-commander` (default), Node.js / `npx` must be available in `PATH` on the host machine to launch the official upstream Desktop Commander package.

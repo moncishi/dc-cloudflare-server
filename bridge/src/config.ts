@@ -2,14 +2,44 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import sea from "node:sea";
 
 export const BRIDGE_VERSION = "0.1.0";
 
 const DEFAULT_NPX_PACKAGE = "npx:@wonderwhy-er/desktop-commander";
 
+export function isSeaRuntime(): boolean {
+  try {
+    return sea.isSea();
+  } catch {
+    return false;
+  }
+}
+
+function getModuleDir(): string {
+  if (isSeaRuntime()) {
+    return path.dirname(process.execPath);
+  }
+  const metaDir = (import.meta as { dirname?: string }).dirname;
+  if (metaDir) return metaDir;
+  return process.argv[1] ? path.dirname(path.resolve(process.argv[1])) : process.cwd();
+}
+
 function resolveDefaultDcEntry(): string {
+  if (isSeaRuntime()) {
+    const exeDir = path.dirname(process.execPath);
+    const seaCandidates = [
+      path.resolve(exeDir, "..", "DesktopCommanderMCP", "dist", "index.js"),
+      path.resolve(exeDir, "DesktopCommanderMCP", "dist", "index.js"),
+    ];
+    for (const candidate of seaCandidates) {
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    return DEFAULT_NPX_PACKAGE;
+  }
+
   const sibling = path.resolve(
-    import.meta.dirname,
+    getModuleDir(),
     "..",
     "..",
     "..",
@@ -82,7 +112,8 @@ function tryLoadDotEnv(): void {
   const candidates = [
     path.resolve(process.cwd(), ".env"),
     path.resolve(process.cwd(), "bridge", ".env"),
-    path.resolve(import.meta.dirname, "..", ".env"),
+    path.resolve(path.dirname(process.execPath), ".env"),
+    path.resolve(getModuleDir(), "..", ".env"),
   ];
   for (const file of candidates) {
     try {

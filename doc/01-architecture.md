@@ -115,6 +115,7 @@ sequenceDiagram
 │       └── protocol.ts               # 与 worker/src/protocol.ts 保持一致的线缆协议
 └── scripts/
     ├── gen-secrets.mjs               # 生成 DEVICE_TOKEN、PBKDF2 密码哈希、TOTP 密钥与静态客户端配置
+    ├── build-sea.mjs                 # 基于 Node 22 SEA + esbuild + postject 构建单文件二进制
     ├── test-e2e.mjs                  # 本地端到端自动化验证脚本（12 项核心用例，跨平台）
     ├── test-live.mjs                 # 线上生产环境实测脚本（9 项核心用例）
     ├── dc-bridge.service             # Linux systemd --user 常驻服务模板

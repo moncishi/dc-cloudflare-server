@@ -6,6 +6,7 @@
   "scripts": {
     "install:all": "npm install --prefix worker && npm install --prefix bridge",
     "build": "npm run build --prefix bridge",
+    "build:binary": "node scripts/build-sea.mjs",
     "dev:worker": "npm run dev --prefix worker",
     "dev:bridge": "npm run dev --prefix bridge",
     "typecheck": "npm run typecheck --prefix worker && npm run typecheck --prefix bridge",

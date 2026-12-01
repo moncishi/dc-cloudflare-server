@@ -140,6 +140,7 @@ WantedBy=default.target
   .\scripts\install-windows-task.ps1
   # 卸载：.\scripts\install-windows-task.ps1 -Uninstall
   ```
+- **单文件二进制分发**：可通过 `npm run build:binary` 本地构建当前平台的 Node 22 SEA 可执行文件（`dist-sea/`），或由 `.github/workflows/release.yml` 在打 `v*` tag 时自动构建并发布 Windows/Linux/macOS 三端可执行文件至 GitHub Releases。
 
 ### 4. 主流客户端接入对照表
 

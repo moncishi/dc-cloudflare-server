@@ -2,7 +2,7 @@ import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { LoggingLevel } from "@modelcontextprotocol/sdk/types.js";
-import { BRIDGE_VERSION } from "./config.js";
+import { BRIDGE_VERSION, isSeaRuntime } from "./config.js";
 
 const BACKOFF_START_MS = 250;
 const BACKOFF_MAX_MS = 5_000;
@@ -108,11 +108,13 @@ export class LocalDcProcess {
       this.entry === "npx"
         ? "@wonderwhy-er/desktop-commander"
         : this.entry.slice(4).trim() || "@wonderwhy-er/desktop-commander";
+    const nodeBin =
+      process.env.DC_NODE_BIN?.trim() || (isSeaRuntime() ? "node" : process.execPath);
     const command = isNpx
       ? process.platform === "win32"
         ? "npx.cmd"
         : "npx"
-      : process.execPath;
+      : nodeBin;
     const args = isNpx ? ["-y", pkg] : [this.entry];
 
     const transport = new StdioClientTransport({

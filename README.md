@@ -78,6 +78,22 @@ AUDIT_LOG_PATH=~/.dc-cloudflare-bridge/audit.jsonl
 
 ### 第 5 步：启动本机 Bridge
 
+#### 方式 A：直接下载预编译单文件二进制（推荐）
+
+前往仓库 **GitHub Releases** 下载对应平台的单文件可执行程序（`dc-bridge-win-x64.exe` / `dc-bridge-linux-x64` / `dc-bridge-macos-arm64`），将第 4 步的 `.env` 放在二进制同级目录下即可直接运行（默认通过 `npx:@wonderwhy-er/desktop-commander` 拉起官方 Desktop Commander 时，本机需在 `PATH` 中具备 `node`/`npx`）：
+
+```powershell
+# Windows
+.\dc-bridge-win-x64.exe
+```
+```bash
+# Linux / macOS
+chmod +x ./dc-bridge-linux-x64 && ./dc-bridge-linux-x64
+```
+也可以在本地自行构建单文件可执行程序：`npm run build:binary`（产物位于 `dist-sea/`）。
+
+#### 方式 B：从源码脚本运行
+
 #### Windows（PowerShell）
 
 前台运行（适合首次调试）：

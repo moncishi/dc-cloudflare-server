@@ -2,6 +2,7 @@ node_modules/
 .wrangler/
 bridge/.env
 bridge/dist/
+dist-sea/
 .omc/
 *.log
 *.tsbuildinfo
