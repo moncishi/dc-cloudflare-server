@@ -1,8 +1,9 @@
 import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { LoggingLevel } from "@modelcontextprotocol/sdk/types.js";
-import { BRIDGE_VERSION, isSeaRuntime } from "./config.js";
+import { BRIDGE_VERSION, isHttpEntry, isSeaRuntime } from "./config.js";
 
 const BACKOFF_START_MS = 250;
 const BACKOFF_MAX_MS = 5_000;
@@ -15,13 +16,16 @@ export interface DcHelloInfo {
 
 export class LocalDcProcess {
   private client: Client | null = null;
-  private transport: StdioClientTransport | null = null;
+  private transport: StdioClientTransport | StreamableHTTPClientTransport | null = null;
   private initPromise: Promise<Client> | null = null;
   private restartTimer: NodeJS.Timeout | null = null;
   private backoffMs = BACKOFF_START_MS;
   private stopped = false;
 
-  constructor(private readonly entry: string) {}
+  constructor(
+    private readonly entry: string,
+    private readonly headers: Record<string, string> = {},
+  ) {}
 
   helloInfo(): DcHelloInfo | null {
     if (!this.client) return null;
@@ -102,7 +106,16 @@ export class LocalDcProcess {
     if (client) await client.close().catch(() => {});
   }
 
-  private async start(): Promise<Client> {
+  private createTransport(): StdioClientTransport | StreamableHTTPClientTransport {
+    if (isHttpEntry(this.entry)) {
+      const url = new URL(this.entry);
+      const hasHeaders = Object.keys(this.headers).length > 0;
+      return new StreamableHTTPClientTransport(
+        url,
+        hasHeaders ? { requestInit: { headers: this.headers } } : undefined,
+      );
+    }
+
     const isNpx = this.entry === "npx" || this.entry.startsWith("npx:");
     const pkg =
       this.entry === "npx"
@@ -117,12 +130,16 @@ export class LocalDcProcess {
       : nodeBin;
     const args = isNpx ? ["-y", pkg] : [this.entry];
 
-    const transport = new StdioClientTransport({
+    return new StdioClientTransport({
       command,
       args,
       env: { ...childEnv(), DC_REMOTE_DEVICE: "true" },
       stderr: "inherit",
     });
+  }
+
+  private async start(): Promise<Client> {
+    const transport = this.createTransport();
     const client = new Client(
       { name: "dc-cloudflare-bridge", version: BRIDGE_VERSION },
       { capabilities: {} },
@@ -150,7 +167,7 @@ export class LocalDcProcess {
 
     const delay = Math.round(this.backoffMs * (0.8 + Math.random() * 0.4));
     this.backoffMs = Math.min(this.backoffMs * 2, BACKOFF_MAX_MS);
-    console.error(`[bridge] local DesktopCommanderMCP exited, respawning in ${delay}ms`);
+    console.error(`[bridge] local MCP upstream disconnected, respawning in ${delay}ms`);
 
     if (this.restartTimer) clearTimeout(this.restartTimer);
     this.restartTimer = setTimeout(() => {

@@ -21,11 +21,13 @@ Required environment variables:
   DEVICE_TOKEN       Shared device token configured on the Worker
 
 Optional environment variables:
-  DEVICE_ID          Device identifier (default: default)
-  DC_MCP_ENTRY       Local dist/index.js path or npx:@wonderwhy-er/desktop-commander
-  DC_DISABLED_TOOLS  Comma-separated blocked tools (default: set_config_value)
-  DC_ALLOWED_TOOLS   Comma-separated allowlist (empty = allow all non-disabled)
-  AUDIT_LOG_PATH     Audit log file path (default: ~/.dc-cloudflare-bridge/audit.jsonl)`);
+  DEVICE_ID            Device identifier (default: default)
+  DC_MCP_ENTRY         Local dist/index.js, npx:<pkg>, or http(s)://... Streamable HTTP MCP URL
+  DC_MCP_TOKEN         Optional X-MCP-Token header value for HTTP MCP upstream
+  DC_MCP_HEADERS_JSON  Optional JSON object of custom headers for HTTP MCP upstream
+  DC_DISABLED_TOOLS    Comma-separated blocked tools (default: set_config_value)
+  DC_ALLOWED_TOOLS     Comma-separated allowlist (empty = allow all non-disabled)
+  AUDIT_LOG_PATH       Audit log file path (default: ~/.dc-cloudflare-bridge/audit.jsonl)`);
 }
 
 async function main(): Promise<void> {
@@ -42,7 +44,7 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const policy = new ToolPolicy(config.disabledTools, config.allowedTools);
   const audit = new AuditLogger(config.auditLogPath);
-  const dc = new LocalDcProcess(config.dcMcpEntry);
+  const dc = new LocalDcProcess(config.dcMcpEntry, config.dcMcpHeaders);
   const client = new BridgeWsClient({ config, dc, policy, audit });
 
   let shuttingDown = false;

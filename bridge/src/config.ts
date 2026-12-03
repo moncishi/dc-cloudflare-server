@@ -54,11 +54,40 @@ function isNpxEntry(entry: string): boolean {
   return entry === "npx" || entry.startsWith("npx:");
 }
 
+export function isHttpEntry(entry: string): boolean {
+  return /^https?:\/\//i.test(entry);
+}
+
+function parseUpstreamHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const rawJson = process.env.DC_MCP_HEADERS_JSON?.trim();
+  if (rawJson) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new Error("Invalid DC_MCP_HEADERS_JSON: must be a JSON object");
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Invalid DC_MCP_HEADERS_JSON: must be a JSON object");
+    }
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === "string") headers[k] = v;
+    }
+  }
+  const token = process.env.DC_MCP_TOKEN?.trim();
+  if (token && !Object.keys(headers).some((k) => k.toLowerCase() === "x-mcp-token")) {
+    headers["X-MCP-Token"] = token;
+  }
+  return headers;
+}
+
 export interface BridgeConfig {
   workerWsUrl: string;
   deviceToken: string;
   deviceId: string;
   dcMcpEntry: string;
+  dcMcpHeaders: Record<string, string>;
   disabledTools: string;
   allowedTools: string;
   auditLogPath: string;
@@ -75,7 +104,7 @@ export function loadConfig(): BridgeConfig {
 
   const rawEntry = process.env.DC_MCP_ENTRY?.trim();
   const dcMcpEntry = rawEntry
-    ? isNpxEntry(rawEntry)
+    ? isNpxEntry(rawEntry) || isHttpEntry(rawEntry)
       ? rawEntry
       : expandHome(rawEntry)
     : resolveDefaultDcEntry();
@@ -85,6 +114,7 @@ export function loadConfig(): BridgeConfig {
     deviceToken,
     deviceId: process.env.DEVICE_ID?.trim() || "default",
     dcMcpEntry,
+    dcMcpHeaders: parseUpstreamHeaders(),
     disabledTools: process.env.DC_DISABLED_TOOLS ?? "set_config_value",
     allowedTools: process.env.DC_ALLOWED_TOOLS ?? "",
     auditLogPath: expandHome(
