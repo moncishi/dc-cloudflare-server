@@ -4,7 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import sea from "node:sea";
 
-export const BRIDGE_VERSION = "0.1.0";
+export const BRIDGE_VERSION = "0.2.0";
 
 const DEFAULT_NPX_PACKAGE = "npx:@wonderwhy-er/desktop-commander";
 
